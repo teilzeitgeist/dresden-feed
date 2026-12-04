@@ -16,7 +16,7 @@
     --bg: #15171c; --surface: #1e2128; --surface-2: #272b33; --line: rgb(255 255 255 / .07);
     --ink: #f3f4f6; --muted: #9a9fa9; --faint: #6c727d;
     --accent: #ff8a4c; --on-accent: #1a0d05;
-    --dot-rauze: #f472b6; --dot-sachsenpunk: #a3e635; --dot-kulturkalender: #7dd3fc; --dot-news: #fbbf24;
+    --dot-rauze: #f472b6; --dot-sachsenpunk: #a3e635; --dot-kulturkalender: #7dd3fc; --dot-sachsweiter: #c4b5fd; --dot-news: #fbbf24;
     --r-card: 20px; --r-thumb: 14px; --r-sheet: 24px;
     --nav-h: 64px;
     color-scheme: dark;
@@ -25,7 +25,7 @@
     --bg: #f3f4f7; --surface: #ffffff; --surface-2: #e9ebf0; --line: rgb(0 0 0 / .07);
     --ink: #14161a; --muted: #5b616c; --faint: #858b96;
     --accent: #e8590c; --on-accent: #fff;
-    --dot-rauze: #db2777; --dot-sachsenpunk: #4d7c0f; --dot-kulturkalender: #0369a1; --dot-news: #b45309;
+    --dot-rauze: #db2777; --dot-sachsenpunk: #4d7c0f; --dot-kulturkalender: #0369a1; --dot-sachsweiter: #6d28d9; --dot-news: #b45309;
     color-scheme: light;
   }
   * { box-sizing: border-box; }
@@ -122,6 +122,7 @@
   .dot[data-src="Rauze"] { background: var(--dot-rauze); }
   .dot[data-src="Sachsenpunk"] { background: var(--dot-sachsenpunk); }
   .dot[data-src="Kulturkalender"] { background: var(--dot-kulturkalender); }
+  .dot[data-src="sachs.weiter"] { background: var(--dot-sachsweiter); }
   .row h3 { margin: 0; font-size: 15px; line-height: 1.3; font-weight: 650; letter-spacing: -0.005em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .meta { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--faint); min-width: 0; }
   .meta > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
@@ -259,9 +260,9 @@
 
 <script>
 const DATA = /*__DATA__*/null;
-const SOURCES = ['Rauze', 'Sachsenpunk', 'Kulturkalender'];
+const SOURCES = ['Rauze', 'Sachsenpunk', 'sachs.weiter', 'Kulturkalender'];
 const SCENE = ['Rauze', 'Sachsenpunk'];
-const KULTUR_PREVIEW = 4;
+const PREVIEW = 4;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s = '') => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -285,16 +286,17 @@ const nowMinutes = now.getHours() * 60 + now.getMinutes();
 const state = {
   tab: store.get('tab', 'events'),
   dresdenOnly: store.get('dresdenOnly', true),
-  eventSources: new Set(store.get('eventSources', SOURCES)),
+  // Gespeichert werden die abgeschalteten Quellen, damit neue Quellen von selbst an sind.
+  eventSources: new Set(SOURCES.filter((s) => !store.get('sourcesOff', []).includes(s))),
   day: todayIso,
-  showAllKultur: false,
+  showAll: new Set(),
   q: '',
 };
 let rules = store.get('rules', []);
 const save = () => {
   store.set('tab', state.tab);
   store.set('dresdenOnly', state.dresdenOnly);
-  store.set('eventSources', [...state.eventSources]);
+  store.set('sourcesOff', SOURCES.filter((s) => !state.eventSources.has(s)));
   store.set('rules', rules);
 };
 
@@ -395,17 +397,19 @@ function renderEvents() {
   let html = dayStrip();
   const ofDay = events.filter((e) => e.date === state.day);
   const scene = ofDay.filter((e) => SCENE.includes(e.source));
-  const kultur = ofDay.filter((e) => e.source === 'Kulturkalender');
 
   if (SCENE.some((s) => state.eventSources.has(s))) {
     html += `<div class="section-title"><h2>Szene</h2><small>Rauze &amp; Sachsenpunk</small><span class="count">${scene.length || ''}</span></div>`;
     html += scene.length ? scene.map(eventRow).join('') : '<p class="none">Nichts eingetragen.</p>';
   }
-  if (state.eventSources.has('Kulturkalender')) {
-    const shown = state.showAllKultur ? kultur : kultur.slice(0, KULTUR_PREVIEW);
-    html += `<div class="section-title"><h2>Kultur</h2><small>Kulturkalender</small><span class="count">${kultur.length || ''}</span></div>`;
-    html += kultur.length ? shown.map(eventRow).join('') : '<p class="none">Nichts eingetragen.</p>';
-    if (kultur.length > shown.length) html += `<button class="more" id="more">Alle ${kultur.length} anzeigen</button>`;
+  // Kuratierte Blöcke zeigen erst eine Vorschau.
+  for (const [source, title] of [['sachs.weiter', 'Tipps'], ['Kulturkalender', 'Kultur']]) {
+    if (!state.eventSources.has(source)) continue;
+    const list = ofDay.filter((e) => e.source === source);
+    const shown = state.showAll.has(source) ? list : list.slice(0, PREVIEW);
+    html += `<div class="section-title"><h2>${title}</h2><small>${source}</small><span class="count">${list.length || ''}</span></div>`;
+    html += list.length ? shown.map(eventRow).join('') : '<p class="none">Nichts eingetragen.</p>';
+    if (list.length > shown.length) html += `<button class="more" data-more="${source}">Alle ${list.length} anzeigen</button>`;
   }
   return html;
 }
@@ -456,10 +460,10 @@ $('note').textContent = 'Stand ' + new Date(DATA.generated).toLocaleString('de-D
   + (DATA.errors.length ? ' · nicht erreichbar: ' + DATA.errors.map((e) => e.split(':')[0]).join(', ') : '');
 
 $('view').addEventListener('click', (ev) => {
-  const t = ev.target.closest('[data-i], [data-day], #more');
+  const t = ev.target.closest('[data-i], [data-day], [data-more]');
   if (!t) return;
-  if (t.id === 'more') { state.showAllKultur = true; render(); }
-  else if (t.dataset.day) { state.day = t.dataset.day; state.showAllKultur = false; render(); }
+  if (t.dataset.more) { state.showAll.add(t.dataset.more); render(); }
+  else if (t.dataset.day) { state.day = t.dataset.day; state.showAll.clear(); render(); }
   else openDetail(registry[+t.dataset.i]);
 });
 

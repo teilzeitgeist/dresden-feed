@@ -127,6 +127,59 @@ async function kulturkalender() {
 }
 const capitalize = (s) => s.replace(/-/g, ' ').replace(/(^|\s)\S/g, (m) => m.toUpperCase());
 
+// ---------- sachs.weiter (Website zum Instagram-Account) ----------
+
+const SW = 'https://www.sachsweiter.de';
+const jsonLd = (html) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+  .flatMap(([, j]) => { try { return [JSON.parse(j)]; } catch { return []; } });
+// Luftlinie zur Altstadt in km; alles darüber zählt als Umland.
+const kmFromDresden = ({ latitude, longitude }) =>
+  Math.hypot((latitude - 51.0504) * 111.2, (longitude - 13.7373) * 70) || 0;
+const SW_MAX_SPAN_DAYS = 4;
+
+async function sachsweiter() {
+  const html = await get(`${SW}/dresden/events`);
+  const categories = {};
+  for (const [, cat, title] of html.matchAll(/class="sw-eyebrow"[^>]*>(?:<span[^>]*>[^<]*<\/span>)?([^<]+)<\/span><\/div><h3 class="sw-event-title">([^<]+)<\/h3>/g)) {
+    categories[decode(title).trim()] = decode(cat).trim();
+  }
+  const events = [];
+  for (const e of jsonLd(html).filter((d) => d['@type'] === 'Event')) {
+    const start = new Date(e.startDate.slice(0, 10));
+    const end = new Date((e.endDate || e.startDate).slice(0, 10));
+    // Ausstellungen und Spielzeiten über Wochen laufen sonst täglich mit.
+    if ((end - start) / 864e5 > SW_MAX_SPAN_DAYS) continue;
+    const place = e.location || {};
+    const local = place.geo ? kmFromDresden(place.geo) < 12 : /dresden/i.test(place.name || '');
+    const title = decode(e.name);
+    for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      events.push({
+        source: 'sachs.weiter', date: isoDate(d), time: (e.startDate.match(/T(\d{2}:\d{2})/) || [])[1] ?? '',
+        title, venue: decode(place.name || '').replace(/,\s*Dresden$/, ''), city: local ? 'Dresden' : 'Umland',
+        category: categories[title] || '', teaser: decode(e.description || ''), url: e.url || `${SW}/dresden/events`,
+      });
+    }
+  }
+  return events;
+}
+
+async function sachsweiterStories() {
+  const list = jsonLd(await get(`${SW}/dresden/stories`)).find((d) => d['@type'] === 'CollectionPage');
+  const cutoff = Date.now() - NEWS_MAX_AGE_DAYS * 864e5;
+  const stories = [];
+  for (const { url } of list?.mainEntity?.itemListElement ?? []) {
+    try {
+      const a = jsonLd(await get(url)).find((d) => d['@type'] === 'Article');
+      if (!a || +new Date(a.datePublished) < cutoff) continue;
+      stories.push({
+        source: 'sachs.weiter', title: a.headline, url, published: new Date(a.datePublished).toISOString(),
+        image: [].concat(a.image ?? [])[0] ?? '', teaser: truncate(a.description ?? '', 220),
+      });
+    } catch {}
+  }
+  return stories;
+}
+
 // Rauze liefert Bilder nur auf der Termin-Seite (og:image).
 async function addRauzeImages(events) {
   const queue = events.filter((e) => e.source === 'Rauze' && e.url);
@@ -177,10 +230,12 @@ const results = await Promise.all([
   collect('Sachsenpunk', sachsenpunk),
   collect('Rauze', rauze),
   collect('Kulturkalender', kulturkalender),
+  collect('sachs.weiter', sachsweiter),
+  collect('sachs.weiter Stories', sachsweiterStories),
   ...NEWS_FEEDS.map((f) => collect(f.source, () => rssNews(f))),
 ]);
 
-const [sp, rz, kk, ...news] = results;
+const [sp, rz, kk, sw, ...news] = results;
 // Sachsenpunk-Konzerte, die Rauze auch hat: Rauze-Eintrag behalten (Bild, Uhrzeit), Line-up übernehmen.
 const rauzeEvents = rz.items.filter((e) => inRange(e.date));
 const sachsenpunkEvents = sp.items.filter((s) => {
@@ -191,7 +246,7 @@ const sachsenpunkEvents = sp.items.filter((s) => {
 });
 
 const seen = new Set();
-const events = [...rz.items, ...sachsenpunkEvents, ...kk.items]
+const events = [...rz.items, ...sachsenpunkEvents, ...kk.items, ...sw.items]
   .filter((e) => inRange(e.date) && e.title && !SKIP_CATEGORIES[e.source]?.includes(e.category))
   .filter((e) => {
     const key = `${e.date}|${e.title.toLowerCase().replace(/\W+/g, '').slice(0, 24)}`;
