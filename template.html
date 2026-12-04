@@ -40,6 +40,7 @@
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
   .icon.sm { width: 14px; height: 14px; stroke-width: 2; }
+  .icon.on { fill: currentColor; }
 
   .app { max-width: 560px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) 0 calc(var(--nav-h) + 32px + env(safe-area-inset-bottom)); }
 
@@ -129,6 +130,7 @@
   .meta > span.grow { flex: 1; }
   .meta em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .new { color: var(--accent); font-weight: 700; }
+  .kick .saved { color: var(--accent); }
   .more {
     display: block; width: calc(100% - 40px); height: 44px; margin: 8px 20px 0; border: 0; border-radius: 12px;
     background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer;
@@ -147,7 +149,7 @@
     border-top: 1px solid var(--line);
   }
   .nav button {
-    display: flex; flex-direction: column; align-items: center; gap: 2px; width: 120px; padding: 6px 0;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; flex: 1; max-width: 120px; padding: 6px 0;
     border: 0; background: none; border-radius: 12px; cursor: pointer; color: var(--faint); font-size: 11px; font-weight: 600;
   }
   .nav button[aria-selected="true"] { color: var(--ink); }
@@ -173,6 +175,14 @@
   .facts { display: grid; gap: 8px; margin: 0 0 16px; font-size: 14px; color: var(--muted); }
   .facts div { display: flex; gap: 10px; align-items: center; }
   .sheet p.teaser { margin: 0 0 20px; color: var(--muted); }
+  .cta { display: flex; gap: 8px; }
+  .cta .primary { flex: 1; }
+  .save-btn {
+    display: grid; place-items: center; flex: none; width: 50px; height: 50px; border: 0; border-radius: var(--r-thumb);
+    background: var(--surface-2); color: var(--ink); cursor: pointer;
+  }
+  .save-btn[aria-pressed="true"] { color: var(--accent); }
+  .save-btn .icon { width: 22px; height: 22px; }
   .primary {
     display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; border-radius: var(--r-thumb);
     background: var(--accent); color: var(--on-accent); font-weight: 700; text-decoration: none;
@@ -220,6 +230,7 @@
   <symbol id="i-news" viewBox="0 0 24 24"><path d="M5 4.5h11v14a2 2 0 0 0 2 2H7a2 2 0 0 1-2-2z"/><path d="M16 9h3v9.5a2 2 0 0 1-2 2"/><path d="M8.5 9h4M8.5 12.5h4M8.5 16h2.5"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s6.5-5.8 6.5-11.2a6.5 6.5 0 0 0-13 0C5.5 15.2 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15.5l-6-4.2-6 4.2V5a1 1 0 0 1 1-1z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
   <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
   <symbol id="i-hide" viewBox="0 0 24 24"><path d="M4 4l16 16M9.9 5.3A9.5 9.5 0 0 1 12 5c5.5 0 9 7 9 7a15 15 0 0 1-2.9 3.6M6.4 6.5C4.2 8.1 3 12 3 12s3.5 7 9 7a8.8 8.8 0 0 0 4.3-1.1"/><path d="M10 10.2a2.6 2.6 0 0 0 3.7 3.7"/></symbol>
@@ -251,6 +262,7 @@
 <nav class="nav" role="tablist">
   <button role="tab" id="nav-events" aria-selected="true"><svg class="icon"><use href="#i-calendar"/></svg>Events</button>
   <button role="tab" id="nav-news" aria-selected="false"><svg class="icon"><use href="#i-news"/></svg>News</button>
+  <button role="tab" id="nav-saved" aria-selected="false"><svg class="icon"><use href="#i-bookmark"/></svg>Merkliste</button>
 </nav>
 
 <div id="layer" hidden>
@@ -293,6 +305,16 @@ const state = {
   q: '',
 };
 let rules = store.get('rules', []);
+
+// ---------- Merkliste ----------
+// Gemerkt wird eine Kopie des Eintrags, damit er auch nach dem nächsten Feed-Lauf bleibt.
+let saved = store.get('saved', []).filter((x) => !x.date || x.date >= todayIso);
+store.set('saved', saved);
+const isSaved = (x) => saved.some((s) => itemKey(s) === itemKey(x));
+function toggleSaved(x) {
+  saved = isSaved(x) ? saved.filter((s) => itemKey(s) !== itemKey(x)) : [...saved, x];
+  store.set('saved', saved);
+}
 const save = () => {
   store.set('tab', state.tab);
   store.set('dresdenOnly', state.dresdenOnly);
@@ -357,11 +379,13 @@ const visibleEvents = () => DATA.events.filter((e) =>
 const registry = [];
 const reg = (x) => registry.push(x) - 1;
 
+const savedMark = (x) => isSaved(x) ? `<span class="saved" aria-label="gemerkt">${icon('bookmark', 'sm on')}</span>` : '';
+
 function eventRow(e) {
   return `<button class="row" data-i="${reg(e)}">
     <span class="thumb">${img(e.image, art(e, e.time || initials(e.title)))}</span>
     <span class="txt">
-      <span class="kick"><i class="dot" data-src="${esc(e.source)}"></i><span>${esc(e.category || e.source)}</span>${isNew(e) ? '<b class="new">· neu</b>' : ''}</span>
+      <span class="kick"><i class="dot" data-src="${esc(e.source)}"></i><span>${esc(e.category || e.source)}</span>${savedMark(e)}${isNew(e) ? '<b class="new">· neu</b>' : ''}</span>
       <h3>${esc(e.title)}</h3>
       <span class="meta">
         ${e.time ? `<span>${icon('clock', 'sm')}${esc(e.time)}</span>` : ''}
@@ -418,7 +442,7 @@ function newsRow(n) {
   return `<button class="row" data-i="${reg(n)}">
     <span class="thumb lg">${img(n.image, art(n, n.source.slice(0, 1)))}</span>
     <span class="txt">
-      <span class="kick"><i class="dot"></i><span>${esc(n.source)}</span>${isNew(n) ? '<b class="new">· neu</b>' : ''}</span>
+      <span class="kick"><i class="dot"></i><span>${esc(n.source)}</span>${savedMark(n)}${isNew(n) ? '<b class="new">· neu</b>' : ''}</span>
       <h3>${esc(n.title)}</h3>
       <span class="meta"><span>${icon('clock', 'sm')}${esc(ago(n.published))}</span></span>
     </span>
@@ -443,12 +467,39 @@ function renderNews() {
   return html;
 }
 
+function renderSaved() {
+  const events = saved.filter((x) => x.date && matchesQuery(x)).sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99')));
+  const news = saved.filter((x) => !x.date && matchesQuery(x)).reverse();
+  if (!events.length && !news.length) {
+    return state.q ? '<p class="empty">Nichts gefunden.</p>'
+      : '<p class="empty">Noch nichts gemerkt.<br>Tippe in einem Eintrag auf das Lesezeichen.</p>';
+  }
+  let html = '';
+  if (events.length) {
+    html += `<div class="section-title"><h2>Termine</h2><span class="count">${events.length}</span></div>`;
+    let day = '';
+    for (const e of events) {
+      if (e.date !== day) { day = e.date; html += `<div class="day-head">${dayName(day)}, ${fullDate(day)}</div>`; }
+      html += eventRow(e);
+    }
+  }
+  if (news.length) html += `<div class="section-title"><h2>Zum Lesen</h2><span class="count">${news.length}</span></div>` + news.map(newsRow).join('');
+  return html;
+}
+
+const HEADLINES = {
+  events: 'Was geht<br><span>in Dresden?</span>',
+  news: 'Neues aus<br><span>den Vierteln</span>',
+  saved: 'Meine<br><span>Merkliste</span>',
+};
+const VIEWS = { events: renderEvents, news: renderNews, saved: renderSaved };
+
 function render() {
   registry.length = 0;
-  const events = state.tab === 'events';
-  $('headline').innerHTML = events ? 'Was geht<br><span>in Dresden?</span>' : 'Neues aus<br><span>den Vierteln</span>';
-  $('view').innerHTML = events ? renderEvents() : renderNews();
-  for (const t of ['events', 'news']) $('nav-' + t).setAttribute('aria-selected', state.tab === t);
+  if (!VIEWS[state.tab]) state.tab = 'events';
+  $('headline').innerHTML = HEADLINES[state.tab];
+  $('view').innerHTML = VIEWS[state.tab]();
+  for (const t of Object.keys(VIEWS)) $('nav-' + t).setAttribute('aria-selected', state.tab === t);
   $('days')?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
 
   const changed = rules.length + (state.dresdenOnly ? 0 : 1) + (SOURCES.length - state.eventSources.size);
@@ -478,7 +529,7 @@ $('toggle-search').onclick = () => setSearch($('search').hidden);
 $('clear-search').onclick = (ev) => { ev.preventDefault(); setSearch(false); };
 $('q').addEventListener('input', (ev) => { state.q = ev.target.value; render(); });
 
-for (const t of ['events', 'news']) {
+for (const t of Object.keys(VIEWS)) {
   $('nav-' + t).onclick = () => {
     if (state.tab === t) return scrollTo({ top: 0, behavior: 'smooth' });
     state.tab = t; save(); render(); scrollTo(0, 0);
@@ -527,11 +578,23 @@ function openDetail(x) {
     <h2>${esc(x.title)}</h2>
     <div class="facts">${facts}</div>
     ${x.teaser ? `<p class="teaser">${esc(x.teaser)}</p>` : ''}
-    <a class="primary" href="${esc(x.url)}" target="_blank" rel="noopener">Bei ${esc(x.source)} öffnen ${icon('out')}</a>
+    <div class="cta">
+      <a class="primary" href="${esc(x.url)}" target="_blank" rel="noopener">Bei ${esc(x.source)} öffnen ${icon('out')}</a>
+      <button class="save-btn" id="save-btn"></button>
+    </div>
     <div class="group-label">Nicht mehr zeigen</div>
     <div class="chips">${options.map(([t, v, label], i) =>
       `<button class="chip" data-o="${i}">${icon('hide', 'sm')}<span>${t === 'title' ? label : `<small>${label}</small> ${esc(v)}`}</span></button>`).join('')}</div>
   `, x.title);
+  const saveBtn = $('save-btn');
+  const paintSave = () => {
+    const on = isSaved(x);
+    saveBtn.setAttribute('aria-pressed', on);
+    saveBtn.setAttribute('aria-label', on ? 'Von der Merkliste nehmen' : 'Merken');
+    saveBtn.innerHTML = icon('bookmark', on ? 'on' : '');
+  };
+  paintSave();
+  saveBtn.onclick = () => { toggleSaved(x); paintSave(); render(); };
   $('sheet').querySelectorAll('[data-o]').forEach((b) => b.onclick = () => {
     const [t, v] = options[+b.dataset.o];
     addRule(t, v); closeSheet(); render();
