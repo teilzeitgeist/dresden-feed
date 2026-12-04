@@ -1,0 +1,183 @@
+// Holt Events und News aus Dresdner Quellen und schreibt die statische Seite docs/index.html.
+// Aufruf: node build.mjs   (Node 18+, keine Abhängigkeiten)
+import { writeFile, readFile, mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const DIR = path.dirname(fileURLToPath(import.meta.url));
+const DAYS_AHEAD = 7;
+const NEWS_MAX_AGE_DAYS = 10;
+const UA = 'Mozilla/5.0 (personal feed reader)';
+
+const NEWS_FEEDS = [
+  { source: 'Neustadt-Geflüster', url: 'https://www.neustadt-ticker.de/feed' },
+  { source: 'Pieschen Aktuell', url: 'https://pieschen-aktuell.de/feed/' },
+  { source: 'So lebt Dresden', url: 'https://so-lebt-dresden.de/feed/' },
+];
+
+// ---------- Helfer ----------
+
+async function get(url) {
+  const res = await fetch(url, { headers: { 'User-Agent': UA } });
+  if (!res.ok) throw new Error(`${url} → HTTP ${res.status}`);
+  return res.text();
+}
+
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', ndash: '–', mdash: '—', raquo: '»', laquo: '«' };
+function decode(s = '') {
+  return s
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&([a-z]+);/gi, (m, n) => ENTITIES[n.toLowerCase()] ?? m);
+}
+const text = (html = '') => decode(decode(html).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+const tag = (xml, name) => (xml.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`)) || [])[1] ?? '';
+const pad = (n) => String(n).padStart(2, '0');
+const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+const today = new Date();
+today.setHours(0, 0, 0, 0);
+const lastDay = new Date(today);
+lastDay.setDate(lastDay.getDate() + DAYS_AHEAD - 1);
+
+// Angaben ohne Jahr: liegt der Monat deutlich zurück, ist das nächste Jahr gemeint.
+function withYear(day, month) {
+  let y = today.getFullYear();
+  if (month < today.getMonth() + 1 - 1) y++;
+  return `${y}-${pad(month)}-${pad(day)}`;
+}
+const inRange = (iso) => iso >= isoDate(today) && iso <= isoDate(lastDay);
+
+// ---------- Events ----------
+
+async function sachsenpunk() {
+  const html = await get('https://sachsenpunk.de/dates/');
+  const body = html.slice(html.indexOf('class="entry-content'));
+  const events = [];
+  let date = null;
+  for (const [, p] of body.matchAll(/<p>([\s\S]*?)<\/p>/g)) {
+    const d = p.match(/^\s*(\d{2})\.(\d{2})\.\s*\(/);
+    if (d) { date = withYear(+d[1], +d[2]); continue; }
+    if (!date || !p.includes('<strong>')) continue;
+    for (const line of p.split(/<br\s*\/?>/)) {
+      const parts = text(line).split(' – ');
+      if (parts.length < 3) continue;
+      const [city, venue, ...rest] = parts;
+      const time = rest.find((r) => /^\d{1,2}(:\d{2})? Uhr!?$/.test(r));
+      const title = rest.filter((r) => r !== time).join(' – ');
+      events.push({
+        source: 'Sachsenpunk', date, time: time ? time.replace(/ Uhr!?/, '').replace(/^(\d+)$/, '$1:00') : '',
+        title, venue, city, category: 'Punk/HC', url: 'https://sachsenpunk.de/dates/',
+      });
+    }
+  }
+  return events;
+}
+
+const EN_MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+async function rauze() {
+  const xml = await get('https://www.rauze.de/termine.rss');
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, it]) => {
+    const desc = decode(tag(it, 'description'));
+    const m = desc.match(/Begin:\s*(\d{2}) (\w{3}) (\d{2}:\d{2})/);
+    if (!m) return null;
+    const rawTitle = decode(tag(it, 'title'));
+    const [, kind, title] = rawTitle.match(/^([^:]+):\s*(.*)$/) || [, '', rawTitle];
+    return {
+      source: 'Rauze', date: withYear(+m[1], EN_MONTHS[m[2]]), time: m[3],
+      title, venue: text((desc.match(/Ort:\s*([^<\n]*)/) || [])[1]), city: 'Dresden',
+      category: kind, teaser: text((desc.match(/<div>([\s\S]*?)<\/div>/) || [])[1]),
+      url: decode(tag(it, 'link')),
+    };
+  }).filter(Boolean);
+}
+
+async function kulturkalender() {
+  const events = [];
+  for (let i = 0; i < DAYS_AHEAD; i++) {
+    const d = new Date(today);
+    d.setDate(d.getDate() + i);
+    const html = await get(`https://www.kulturkalender-dresden.de/heute/${isoDate(d)}`);
+    for (const card of html.split('class="component-card').slice(1)) {
+      const c = card.slice(0, card.indexOf('</section>'));
+      // Nur Termine mit Uhrzeit; Dauerausstellungen und Zeiträume fallen raus.
+      const t = c.match(/<time datetime="(\d{4}-\d{2}-\d{2})">\s*[\d.]+\s*\|\s*(\d{2}:\d{2})/);
+      if (!t) continue;
+      const link = c.match(/class="title-event">\s*<a href="([^"]+)">([\s\S]*?)<\/a>\s*(?:<span>([\s\S]*?)<\/span>)?/);
+      const venue = c.match(/text-event-address">\s*<a href="[^"]*\/([^/"]+)\/[^/"]+">([\s\S]*?)<\/a>/);
+      events.push({
+        source: 'Kulturkalender', date: t[1], time: t[2],
+        title: text(link?.[2]), teaser: text(link?.[3]), url: link?.[1] ?? '',
+        venue: text(venue?.[2]), city: venue ? capitalize(venue[1]) : '',
+        category: text((c.match(/title-event-breadcrumb">([\s\S]*?)<\/div>/) || [])[1]),
+      });
+    }
+  }
+  // Touristische Dauerbrenner (fast täglich gleicher Titel) verdrängen sonst alles andere.
+  const daysPerTitle = {};
+  for (const e of events) (daysPerTitle[e.title] ??= new Set()).add(e.date);
+  return events.filter((e) => daysPerTitle[e.title].size < 4);
+}
+const capitalize = (s) => s.replace(/-/g, ' ').replace(/(^|\s)\S/g, (m) => m.toUpperCase());
+
+// ---------- News ----------
+
+async function rssNews({ source, url }) {
+  const xml = await get(url);
+  const cutoff = Date.now() - NEWS_MAX_AGE_DAYS * 864e5;
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, it]) => {
+    const published = new Date(text(tag(it, 'pubDate')));
+    const content = decode(tag(it, 'content:encoded') || tag(it, 'description'));
+    const img = (it.match(/<media:(?:content|thumbnail)[^>]+url="([^"]+)"/) || content.match(/<img[^>]+src="([^"]+)"/) || [])[1];
+    return {
+      source, title: text(tag(it, 'title')), url: text(tag(it, 'link')),
+      published: published.toISOString(), image: img ? decode(img) : '',
+      teaser: truncate(text(tag(it, 'description')).replace(/Der Beitrag .* erschien zuerst auf .*$/, ''), 220),
+    };
+  }).filter((n) => +new Date(n.published) >= cutoff);
+}
+const truncate = (s, n) => (s.length > n ? s.slice(0, n).replace(/\s\S*$/, '') + ' …' : s);
+
+// ---------- Zusammenbau ----------
+
+async function collect(label, fn) {
+  try {
+    const items = await fn();
+    console.log(`✓ ${label}: ${items.length}`);
+    return { items, error: null };
+  } catch (e) {
+    console.warn(`✗ ${label}: ${e.message}`);
+    return { items: [], error: `${label}: ${e.message}` };
+  }
+}
+
+const results = await Promise.all([
+  collect('Sachsenpunk', sachsenpunk),
+  collect('Rauze', rauze),
+  collect('Kulturkalender', kulturkalender),
+  ...NEWS_FEEDS.map((f) => collect(f.source, () => rssNews(f))),
+]);
+
+const [sp, rz, kk, ...news] = results;
+const seen = new Set();
+const events = [...rz.items, ...sp.items, ...kk.items]
+  .filter((e) => inRange(e.date) && e.title)
+  .filter((e) => {
+    const key = `${e.date}|${e.title.toLowerCase().replace(/\W+/g, '').slice(0, 24)}`;
+    return seen.has(key) ? false : seen.add(key);
+  })
+  .sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99')));
+
+const data = {
+  generated: new Date().toISOString(),
+  events,
+  news: news.flatMap((r) => r.items).sort((a, b) => b.published.localeCompare(a.published)),
+  errors: results.map((r) => r.error).filter(Boolean),
+};
+
+const template = await readFile(path.join(DIR, 'template.html'), 'utf8');
+const json = JSON.stringify(data).replace(/</g, '\\u003c');
+await mkdir(path.join(DIR, 'docs'), { recursive: true });
+await writeFile(path.join(DIR, 'docs', 'index.html'), template.replace('/*__DATA__*/null', json));
+console.log(`→ docs/index.html: ${data.events.length} Events, ${data.news.length} News`);
