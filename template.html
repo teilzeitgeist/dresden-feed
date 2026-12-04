@@ -2,401 +2,325 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="theme-color" content="#151412">
-<script>try { if (localStorage.getItem("dresdenfeed:theme") === "\"light\"") document.documentElement.dataset.theme = "light"; } catch {}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15171c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Dresden Feed">
 <title>Dresden Feed</title>
+<script>try { if (localStorage.getItem("dresdenfeed:theme") === "\"light\"") document.documentElement.dataset.theme = "light"; } catch {}</script>
 <style>
   :root {
-    --bg: #151412; --card: #1e1c19; --ink: #eeeae2; --muted: #9b958a; --line: #2e2b27;
-    --accent: #fb923c; --accent-soft: #3a2416; --chip: #2a2723;
-    --src-sachsenpunk: #a3e635; --src-rauze: #fb7185; --src-kulturkalender: #93c5fd;
-    --radius: 14px;
+    --bg: #15171c; --surface: #1e2128; --surface-2: #272b33; --line: rgb(255 255 255 / .07);
+    --ink: #f3f4f6; --muted: #9a9fa9; --faint: #6c727d;
+    --accent: #ff8a4c; --on-accent: #1a0d05;
+    --dot-rauze: #f472b6; --dot-sachsenpunk: #a3e635; --dot-kulturkalender: #7dd3fc; --dot-news: #fbbf24;
+    --r-card: 20px; --r-thumb: 14px; --r-sheet: 24px;
+    --nav-h: 64px;
     color-scheme: dark;
   }
   :root[data-theme="light"] {
-    --bg: #f6f4ef; --card: #fffdf8; --ink: #1d1b16; --muted: #6f6a5f; --line: #e4dfd3;
-    --accent: #c2410c; --accent-soft: #fbe7da; --chip: #ece7dc;
-    --src-sachsenpunk: #4d7c0f; --src-rauze: #be123c; --src-kulturkalender: #1d4ed8;
+    --bg: #f3f4f7; --surface: #ffffff; --surface-2: #e9ebf0; --line: rgb(0 0 0 / .07);
+    --ink: #14161a; --muted: #5b616c; --faint: #858b96;
+    --accent: #e8590c; --on-accent: #fff;
+    --dot-rauze: #db2777; --dot-sachsenpunk: #4d7c0f; --dot-kulturkalender: #0369a1; --dot-news: #b45309;
     color-scheme: light;
   }
   * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
   body {
     margin: 0; background: var(--bg); color: var(--ink);
-    font: 16px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  .wrap { max-width: 720px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 16px calc(80px + env(safe-area-inset-bottom)); }
-  a, button { -webkit-tap-highlight-color: transparent; }
-  header { position: relative; }
-  .theme-btn {
-    position: absolute; top: 0; right: 0; width: 38px; height: 38px; border-radius: 50%;
-    border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 17px; cursor: pointer;
-  }
-  header h1 { font-size: 28px; letter-spacing: -0.02em; margin: 0; }
-  header p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  button { font: inherit; color: inherit; }
+  a, button, label { -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .icon.sm { width: 14px; height: 14px; stroke-width: 2; }
 
-  .tabs { display: flex; gap: 4px; margin: 20px 0 12px; padding: 4px; background: var(--chip); border-radius: 12px; }
-  .tabs button {
-    flex: 1; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600;
-    padding: 8px 12px; border-radius: 9px; cursor: pointer;
-  }
-  .tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
-  .tabs .count { font-weight: 500; opacity: .7; margin-left: 4px; }
+  .app { max-width: 560px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) 0 calc(var(--nav-h) + 32px + env(safe-area-inset-bottom)); }
 
-  .filters {
-    display: flex; gap: 6px; align-items: center; margin: 0 -16px 8px; padding: 0 16px;
-    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  /* ---------- Kopf ---------- */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 20px; }
+  .headline { margin: 0; font-size: 30px; line-height: 1.12; font-weight: 800; letter-spacing: -0.025em; }
+  .headline span { color: var(--faint); font-weight: 700; }
+  .actions { display: flex; gap: 8px; }
+  .icon-btn {
+    position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex: none;
+    border: 0; border-radius: 50%; background: var(--surface); color: var(--ink); cursor: pointer;
   }
-  .filters::-webkit-scrollbar { display: none; }
-  .chip { flex: none; }
-  .searchrow { display: flex; margin-bottom: 8px; }
+  .icon-btn:active, .icon-btn[aria-expanded="true"] { background: var(--surface-2); }
+  .badge {
+    position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+    background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
+  }
+
+  .search {
+    display: flex; align-items: center; gap: 10px; margin: 20px 20px 0; padding: 0 6px 0 16px; height: 48px;
+    background: var(--surface); border-radius: var(--r-thumb); color: var(--faint);
+  }
+  .search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; }
+  .search input::placeholder { color: var(--faint); }
+  .search input::-webkit-search-cancel-button { display: none; }
+  .search:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+  .search .icon-btn { width: 36px; height: 36px; background: none; color: var(--faint); }
+
+  /* ---------- Tagesleiste ---------- */
+  .days { display: flex; gap: 8px; margin-top: 24px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; scroll-padding: 0 20px; }
+  .days::-webkit-scrollbar { display: none; }
+  .dayb {
+    position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    width: 52px; height: 68px; border: 0; border-radius: 16px; background: var(--surface); cursor: pointer;
+  }
+  .dayb small { font-size: 11px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: .04em; }
+  .dayb b { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .dayb[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .dayb[aria-pressed="true"] small { color: inherit; opacity: .7; }
+
+  /* ---------- Abschnitte ---------- */
+  .section-title { display: flex; align-items: baseline; gap: 8px; margin: 32px 20px 8px; }
+  .section-title h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.015em; }
+  .section-title small { font-size: 13px; color: var(--faint); }
+  .section-title .count { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .none { margin: 0 20px; color: var(--faint); font-size: 14px; }
+
+  /* ---------- Karussell (News) ---------- */
+  .rail { display: flex; gap: 12px; padding: 0 20px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 20px; scrollbar-width: none; }
+  .rail::-webkit-scrollbar { display: none; }
+  .hero {
+    position: relative; flex: none; width: min(84vw, 360px); aspect-ratio: 16 / 11; scroll-snap-align: start;
+    border: 0; padding: 0; border-radius: var(--r-card); overflow: hidden; cursor: pointer; text-align: left;
+    background: var(--surface-2); color: #fff; isolation: isolate;
+  }
+  .hero img, .hero .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+  .hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(0 0 0 / 0) 30%, rgb(0 0 0 / .85) 100%); }
+  .hero .pill {
+    position: absolute; top: 12px; left: 12px; padding: 5px 10px; border-radius: 999px;
+    background: rgb(0 0 0 / .45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-size: 12px; font-weight: 600;
+  }
+  .hero .body { position: absolute; left: 16px; right: 16px; bottom: 14px; }
+  .hero .kicker { font-size: 12px; font-weight: 500; opacity: .8; margin-bottom: 4px; }
+  .hero h3 { margin: 0; font-size: 18px; line-height: 1.22; font-weight: 700; letter-spacing: -0.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* Ersatzbild für Einträge ohne Foto */
+  .art { display: grid; place-items: center; }
+  .art b { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: rgb(255 255 255 / .92); font-variant-numeric: tabular-nums; }
+
+  /* ---------- Liste ---------- */
+  .row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px 20px; border: 0; background: none; text-align: left; cursor: pointer; }
+  .row:active { background: var(--surface); }
+  .thumb { position: relative; flex: none; width: 64px; height: 64px; border-radius: var(--r-thumb); overflow: hidden; background: var(--surface-2); }
+  .thumb.lg { width: 84px; height: 84px; }
+  .thumb img, .thumb .art { width: 100%; height: 100%; object-fit: cover; display: grid; }
+  .txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+  .kick { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .01em; white-space: nowrap; overflow: hidden; }
+  .kick span { overflow: hidden; text-overflow: ellipsis; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--dot-news); }
+  .dot[data-src="Rauze"] { background: var(--dot-rauze); }
+  .dot[data-src="Sachsenpunk"] { background: var(--dot-sachsenpunk); }
+  .dot[data-src="Kulturkalender"] { background: var(--dot-kulturkalender); }
+  .row h3 { margin: 0; font-size: 15px; line-height: 1.3; font-weight: 650; letter-spacing: -0.005em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .meta { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--faint); min-width: 0; }
+  .meta > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+  .meta > span.grow { flex: 1; }
+  .meta em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .new { color: var(--accent); font-weight: 700; }
+  .more {
+    display: block; width: calc(100% - 40px); height: 44px; margin: 8px 20px 0; border: 0; border-radius: 12px;
+    background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .more:active { background: var(--surface-2); }
+  .day-head { margin: 28px 20px 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+
+  .empty { margin: 48px 20px; text-align: center; color: var(--muted); }
+  .note { margin: 40px 20px 0; font-size: 12.5px; color: var(--faint); }
+
+  /* ---------- Untere Leiste ---------- */
+  .nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; justify-content: center; gap: 8px;
+    padding: 6px 16px calc(6px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--line);
+  }
+  .nav button {
+    display: flex; flex-direction: column; align-items: center; gap: 2px; width: 120px; padding: 6px 0;
+    border: 0; background: none; border-radius: 12px; cursor: pointer; color: var(--faint); font-size: 11px; font-weight: 600;
+  }
+  .nav button[aria-selected="true"] { color: var(--ink); }
+  .nav button[aria-selected="true"] .icon { color: var(--accent); }
+  .nav .icon { width: 24px; height: 24px; }
+
+  /* ---------- Sheets ---------- */
+  .scrim { position: fixed; inset: 0; z-index: 30; background: rgb(0 0 0 / .55); opacity: 0; transition: opacity .2s ease-out; }
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-width: 560px; max-height: 88dvh; margin: 0 auto; overflow-y: auto;
+    background: var(--surface); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+    padding: 8px 20px calc(24px + env(safe-area-inset-bottom));
+    transform: translateY(100%); transition: transform .28s cubic-bezier(.32, .72, 0, 1);
+  }
+  .open .scrim { opacity: 1; }
+  .open .sheet { transform: none; }
+  .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--surface-2); margin: 0 auto 12px; }
+  .sheet .sheet-close { position: absolute; top: 12px; right: 12px; z-index: 2; width: 36px; height: 36px; background: var(--surface-2); }
+  .sheet .cover { margin-top: 32px; }
+  .cover { position: relative; margin: 4px 0 16px; border-radius: 16px; overflow: hidden; aspect-ratio: 16 / 9; background: var(--surface-2); }
+  .cover img, .cover .art { width: 100%; height: 100%; object-fit: cover; }
+  .sheet h2 { margin: 8px 44px 12px 0; font-size: 22px; line-height: 1.2; font-weight: 750; letter-spacing: -0.02em; }
+  .facts { display: grid; gap: 8px; margin: 0 0 16px; font-size: 14px; color: var(--muted); }
+  .facts div { display: flex; gap: 10px; align-items: center; }
+  .sheet p.teaser { margin: 0 0 20px; color: var(--muted); }
+  .primary {
+    display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; border-radius: var(--r-thumb);
+    background: var(--accent); color: var(--on-accent); font-weight: 700; text-decoration: none;
+  }
+  .group-label { margin: 28px 0 10px; font-size: 12px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip {
-    border: 1px solid var(--line); background: var(--card); color: var(--muted); font: inherit; font-size: 13px;
-    padding: 5px 11px; border-radius: 999px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 36px; padding: 0 14px;
+    border: 0; border-radius: 999px; background: var(--surface-2); color: var(--ink); font-size: 13.5px; font-weight: 500; cursor: pointer;
   }
-  .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-  input[type="search"] {
-    flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 8px 14px;
-    border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink);
-  }
+  .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip small { color: var(--faint); font-size: 12px; }
+  .chip .icon { color: var(--faint); }
 
-  h2.day {
-    position: sticky; top: 0; z-index: 1; margin: 20px -16px 8px; padding: 10px 16px;
-    font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
-    background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px);
-  }
-  h2.day strong { color: var(--ink); }
+  .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .switch-row:last-of-type { border-bottom: 0; }
+  .switch-row .label { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+  .switch { position: relative; width: 46px; height: 28px; flex: none; }
+  .switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .switch i { position: absolute; inset: 0; border-radius: 14px; background: var(--surface-2); transition: background .2s; pointer-events: none; }
+  .switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform .2s; }
+  .switch input:checked + i { background: var(--accent); }
+  .switch input:checked + i::after { transform: translateX(18px); }
+  .switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-  .event {
-    display: grid; grid-template-columns: 52px 1fr; gap: 12px; padding: 12px 14px; margin-bottom: 6px;
-    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-    color: inherit; text-decoration: none;
-  }
-  .event:hover { border-color: color-mix(in srgb, var(--muted) 50%, var(--line)); }
-  .event time { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 15px; padding-top: 1px; }
-  .event .title { font-weight: 600; padding-right: 28px; }
-  .news.noimg h3 { padding-right: 28px; }
-  .event .teaser { color: var(--muted); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 13px; color: var(--muted); }
-  .src { font-weight: 600; }
-  .src[data-src="Sachsenpunk"] { color: var(--src-sachsenpunk); }
-  .src[data-src="Rauze"] { color: var(--src-rauze); }
-  .src[data-src="Kulturkalender"] { color: var(--src-kulturkalender); }
-  .new { color: var(--accent); background: var(--accent-soft); font-weight: 700; font-size: 11px; padding: 1px 6px; border-radius: 6px; text-transform: uppercase; letter-spacing: .04em; }
+  .word-form { display: flex; gap: 8px; margin-bottom: 12px; }
+  .word-form input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 16px; }
+  .word-form button { height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--ink); color: var(--bg); font-weight: 600; cursor: pointer; }
+  .segmented { display: flex; padding: 4px; gap: 4px; border-radius: 12px; background: var(--surface-2); }
+  .segmented button { flex: 1; height: 36px; border: 0; border-radius: 9px; background: none; color: var(--muted); font-weight: 600; cursor: pointer; }
+  .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--ink); }
+  .muted { color: var(--faint); font-size: 13.5px; }
 
-  .news {
-    display: grid; grid-template-columns: 1fr 96px; gap: 14px; padding: 14px; margin-bottom: 8px;
-    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-    color: inherit; text-decoration: none;
+  @media (prefers-reduced-motion: reduce) {
+    .scrim, .sheet, .switch i, .switch i::after { transition: none; }
   }
-  .news.noimg { grid-template-columns: 1fr; }
-  .news h3 { margin: 0 0 4px; font-size: 17px; line-height: 1.3; letter-spacing: -0.01em; }
-  .news p { margin: 0; color: var(--muted); font-size: 14px; }
-  .news img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; background: var(--chip); }
-
-  .item { position: relative; }
-  .hide-btn {
-    position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; border-radius: 8px;
-    border: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: 16px; line-height: 1;
-    cursor: pointer; opacity: 0; transition: opacity .15s;
-  }
-  .item:hover .hide-btn, .hide-btn:focus-visible, .hide-btn[aria-expanded="true"] { opacity: 1; }
-  @media (hover: none) { .hide-btn { opacity: .6; } }
-  @media (max-width: 480px) {
-    header h1 { font-size: 24px; }
-    .news { grid-template-columns: 1fr 76px; }
-    .news img { width: 76px; height: 76px; }
-    .news h3 { font-size: 16px; }
-  }
-
-  .menu {
-    position: fixed; z-index: 10; min-width: 220px; max-width: 300px; padding: 6px;
-    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-    box-shadow: 0 8px 24px rgb(0 0 0 / .14), 0 1px 3px rgb(0 0 0 / .08);
-  }
-  .menu p { margin: 4px 8px 6px; font-size: 12px; color: var(--muted); }
-  .menu button {
-    display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink);
-    font: inherit; font-size: 14px; padding: 7px 8px; border-radius: 7px; cursor: pointer;
-  }
-  .menu button:hover { background: var(--chip); }
-  .menu b { font-weight: 600; }
-
-  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin: 4px 0 12px; }
-  .panel h3 { margin: 0 0 8px; font-size: 14px; }
-  .panel form { display: flex; gap: 6px; margin-bottom: 10px; }
-  .panel form input { flex: 1; }
-  .panel form button { font: inherit; font-size: 14px; border: 0; border-radius: 999px; padding: 6px 14px; background: var(--ink); color: var(--bg); cursor: pointer; }
-  .rules { display: flex; flex-wrap: wrap; gap: 6px; }
-  .rule { font-size: 13px; background: var(--chip); border-radius: 999px; padding: 4px 6px 4px 11px; display: inline-flex; gap: 6px; align-items: center; }
-  .rule small { color: var(--muted); }
-  .rule button { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; }
-  .rule button:hover { color: var(--ink); }
-  .hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
-
-  .empty, .errors { color: var(--muted); text-align: center; padding: 32px 0; }
-  .errors { font-size: 13px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--radius); margin-top: 16px; text-align: left; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>Dresden Feed</h1>
-    <button class="theme-btn" id="theme-btn" aria-label="Hell/Dunkel umschalten"></button>
-    <p id="stamp"></p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-news" viewBox="0 0 24 24"><path d="M5 4.5h11v14a2 2 0 0 0 2 2H7a2 2 0 0 1-2-2z"/><path d="M16 9h3v9.5a2 2 0 0 1-2 2"/><path d="M8.5 9h4M8.5 12.5h4M8.5 16h2.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s6.5-5.8 6.5-11.2a6.5 6.5 0 0 0-13 0C5.5 15.2 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
+  <symbol id="i-hide" viewBox="0 0 24 24"><path d="M4 4l16 16M9.9 5.3A9.5 9.5 0 0 1 12 5c5.5 0 9 7 9 7a15 15 0 0 1-2.9 3.6M6.4 6.5C4.2 8.1 3 12 3 12s3.5 7 9 7a8.8 8.8 0 0 0 4.3-1.1"/><path d="M10 10.2a2.6 2.6 0 0 0 3.7 3.7"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="top">
+    <div>
+      <h1 class="headline" id="headline"></h1>
+    </div>
+    <div class="actions">
+      <button class="icon-btn" id="toggle-search" aria-label="Suchen" aria-expanded="false"><svg class="icon"><use href="#i-search"/></svg></button>
+      <button class="icon-btn" id="open-settings" aria-label="Filter und Einstellungen">
+        <svg class="icon"><use href="#i-sliders"/></svg><span class="badge" id="badge" hidden></span>
+      </button>
+    </div>
   </header>
 
-  <div class="tabs" role="tablist">
-    <button role="tab" id="tab-events" aria-selected="true">Events<span class="count" id="n-events"></span></button>
-    <button role="tab" id="tab-news" aria-selected="false">News<span class="count" id="n-news"></span></button>
-  </div>
+  <label class="search" id="search" hidden>
+    <svg class="icon"><use href="#i-search"/></svg>
+    <input type="search" id="q" placeholder="Band, Ort, Thema …" autocomplete="off" aria-label="Suchen">
+    <button class="icon-btn" id="clear-search" aria-label="Suche schließen"><svg class="icon"><use href="#i-x"/></svg></button>
+  </label>
 
-  <div class="panel" id="rules-panel" hidden>
-    <h3>Ausgeblendet</h3>
-    <form id="word-form">
-      <input type="search" id="word-input" placeholder="Stichwort, das nie auftauchen soll (z. B. Weihnachts)">
-      <button type="submit">Hinzufügen</button>
-    </form>
-    <div class="rules" id="rules"></div>
-    <p class="hint">Einzelne Einträge blendest du über das × an jeder Karte aus.</p>
-  </div>
+  <main id="view"></main>
+  <p class="note" id="note"></p>
+</div>
 
-  <section id="events">
-    <div class="searchrow" id="event-search"></div>
-    <div class="filters" id="event-filters"></div>
-    <div class="filters" id="cat-filters"></div>
-    <div id="event-list"></div>
-  </section>
+<nav class="nav" role="tablist">
+  <button role="tab" id="nav-events" aria-selected="true"><svg class="icon"><use href="#i-calendar"/></svg>Events</button>
+  <button role="tab" id="nav-news" aria-selected="false"><svg class="icon"><use href="#i-news"/></svg>News</button>
+</nav>
 
-  <section id="news" hidden>
-    <div class="filters" id="news-filters"></div>
-    <div id="news-list"></div>
-  </section>
-
-  <div class="errors" id="errors" hidden></div>
+<div id="layer" hidden>
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Details" id="sheet"></div>
 </div>
 
 <script>
 const DATA = /*__DATA__*/null;
+const SOURCES = ['Rauze', 'Sachsenpunk', 'Kulturkalender'];
+const SCENE = ['Rauze', 'Sachsenpunk'];
+const KULTUR_PREVIEW = 4;
 
 const $ = (id) => document.getElementById(id);
-const esc = (s = '') => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = (s = '') => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const icon = (name, cls = '') => `<svg class="icon ${cls}"><use href="#i-${name}"/></svg>`;
 const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem('dresdenfeed:' + k)) ?? d; } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem('dresdenfeed:' + k, JSON.stringify(v)); } catch {} },
 };
 
-// Was beim letzten Besuch schon da war, ist nicht mehr "neu".
+// ---------- Zustand ----------
 const itemKey = (x) => x.url + '|' + (x.date || '') + '|' + x.title;
 const seenBefore = new Set(store.get('seen', []));
 const firstVisit = seenBefore.size === 0;
 const isNew = (x) => !firstVisit && !seenBefore.has(itemKey(x));
 store.set('seen', [...DATA.events, ...DATA.news].map(itemKey));
 
+const now = new Date();
+const todayIso = new Date(now.getTime() - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
 const state = {
   tab: store.get('tab', 'events'),
   dresdenOnly: store.get('dresdenOnly', true),
-  eventSources: new Set(store.get('eventSources', ['Rauze', 'Sachsenpunk', 'Kulturkalender'])),
-  category: '',
+  eventSources: new Set(store.get('eventSources', SOURCES)),
+  day: todayIso,
+  showAllKultur: false,
   q: '',
-  newsSource: '',
-  showRules: false,
 };
-// ---------- Ausblend-Regeln ----------
-const RULE_LABELS = { word: 'Stichwort', title: 'Titel', venue: 'Ort', category: 'Rubrik', source: 'Quelle' };
 let rules = store.get('rules', []);
-const norm = (s = '') => s.toLowerCase().trim();
+const save = () => {
+  store.set('tab', state.tab);
+  store.set('dresdenOnly', state.dresdenOnly);
+  store.set('eventSources', [...state.eventSources]);
+  store.set('rules', rules);
+};
 
+// ---------- Ausblend-Regeln ----------
+const RULE_LABELS = { word: 'Stichwort', title: 'Eintrag', venue: 'Ort', category: 'Rubrik', source: 'Quelle' };
+const norm = (s = '') => s.toLowerCase().trim();
 function isHidden(x) {
   const hay = norm([x.title, x.teaser, x.venue, x.category].join(' '));
   return rules.some((r) =>
     r.type === 'word' ? hay.includes(norm(r.value)) :
     r.type === 'title' ? norm(x.title) === norm(r.value) :
-    norm(x[r.type]) === norm(r.value)
-  );
+    norm(x[r.type]) === norm(r.value));
 }
 function addRule(type, value) {
   if (!value || rules.some((r) => r.type === type && norm(r.value) === norm(value))) return;
   rules.push({ type, value });
-  store.set('rules', rules);
-  render();
-}
-function removeRule(i) {
-  rules.splice(i, 1);
-  store.set('rules', rules);
-  render();
+  save();
 }
 
-$('word-form').onsubmit = (ev) => {
-  ev.preventDefault();
-  addRule('word', $('word-input').value.trim());
-  $('word-input').value = '';
-};
-
-function renderRules() {
-  $('rules').innerHTML = rules.length
-    ? rules.map((r, i) => `<span class="rule"><small>${RULE_LABELS[r.type]}</small> ${esc(r.value)}<button data-rm="${i}" aria-label="Regel entfernen">×</button></span>`).join('')
-    : '<span class="hint" style="margin:0">Noch nichts ausgeblendet.</span>';
-  $('rules').querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => removeRule(+b.dataset.rm));
+// ---------- Formatierung ----------
+const minutes = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+function dayName(iso) {
+  const diff = Math.round((new Date(iso + 'T00:00') - new Date(todayIso + 'T00:00')) / 864e5);
+  return diff === 0 ? 'Heute' : diff === 1 ? 'Morgen' : new Date(iso + 'T00:00').toLocaleDateString('de-DE', { weekday: 'long' });
 }
-
-// Kontextmenü am ×-Knopf einer Karte
-let menu = null;
-function closeMenu() {
-  menu?.remove(); menu = null;
-  document.querySelectorAll('.hide-btn[aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
-}
-function openMenu(btn, x) {
-  closeMenu();
-  const options = [
-    ['title', x.title, 'Diesen Eintrag'],
-    ['venue', x.venue, 'Alles im Ort'],
-    ['category', x.category, 'Ganze Rubrik'],
-    ['source', x.source, 'Alles von'],
-  ].filter(([, v]) => v);
-  menu = document.createElement('div');
-  menu.className = 'menu';
-  menu.innerHTML = '<p>Ausblenden …</p>' + options.map(([t, v, label], i) =>
-    `<button data-i="${i}">${label}${t === 'title' ? '' : ` <b>${esc(v)}</b>`}</button>`).join('');
-  menu.querySelectorAll('button').forEach((b) => b.onclick = () => {
-    const [t, v] = options[+b.dataset.i];
-    closeMenu(); addRule(t, v);
-  });
-  document.body.append(menu);
-  const r = btn.getBoundingClientRect();
-  const top = r.bottom + 6 + menu.offsetHeight > innerHeight ? r.top - menu.offsetHeight - 6 : r.bottom + 6;
-  menu.style.top = top + 'px';
-  menu.style.left = Math.max(8, r.right - menu.offsetWidth) + 'px';
-  btn.setAttribute('aria-expanded', 'true');
-}
-document.addEventListener('click', (ev) => { if (menu && !menu.contains(ev.target) && !ev.target.closest('.hide-btn')) closeMenu(); });
-document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeMenu(); });
-addEventListener('scroll', closeMenu, { passive: true });
-
-function wireHideButtons(container, items) {
-  container.querySelectorAll('.hide-btn').forEach((b) => b.onclick = (ev) => {
-    ev.stopPropagation();
-    b.getAttribute('aria-expanded') === 'true' ? closeMenu() : openMenu(b, items[+b.dataset.i]);
-  });
-}
-const hideBtn = (i) => `<button class="hide-btn" data-i="${i}" aria-label="Ausblenden …" aria-expanded="false">×</button>`;
-
-const save = () => {
-  store.set('tab', state.tab);
-  store.set('dresdenOnly', state.dresdenOnly);
-  store.set('eventSources', [...state.eventSources]);
-};
-
-// ---------- Kopf ----------
-function applyTheme() {
-  const light = store.get('theme', 'dark') === 'light';
-  document.documentElement.dataset.theme = light ? 'light' : 'dark';
-  document.querySelector('meta[name="theme-color"]').content = light ? '#f6f4ef' : '#151412';
-  $('theme-btn').textContent = light ? '☾' : '☀';
-}
-$('theme-btn').onclick = () => { store.set('theme', store.get('theme', 'dark') === 'light' ? 'dark' : 'light'); applyTheme(); };
-applyTheme();
-
-const gen = new Date(DATA.generated);
-$('stamp').textContent = 'Stand: ' + gen.toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
-if (DATA.errors.length) {
-  $('errors').hidden = false;
-  $('errors').innerHTML = '<strong>Nicht erreichbar:</strong><br>' + DATA.errors.map(esc).join('<br>');
-}
-
-for (const t of ['events', 'news']) {
-  $('tab-' + t).onclick = () => { state.tab = t; save(); render(); };
-}
-
-// ---------- Events ----------
-function chip(label, pressed, onClick) {
-  const b = document.createElement('button');
-  b.className = 'chip'; b.textContent = label; b.setAttribute('aria-pressed', pressed);
-  b.onclick = onClick;
-  return b;
-}
-
-function dayLabel(iso) {
-  const d = new Date(iso + 'T00:00');
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const diff = Math.round((d - today) / 864e5);
-  const date = d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
-  if (diff === 0) return '<strong>Heute</strong> · ' + date;
-  if (diff === 1) return '<strong>Morgen</strong> · ' + date;
-  return '<strong>' + date.split(',')[0] + '</strong> · ' + date.split(', ')[1];
-}
-
-function filteredEvents() {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const minDate = today.toISOString().slice(0, 10);
-  const q = state.q.toLowerCase();
-  return DATA.events.filter((e) =>
-    e.date >= minDate &&
-    !isHidden(e) &&
-    state.eventSources.has(e.source) &&
-    (!state.dresdenOnly || /dresden/i.test(e.city)) &&
-    (!state.category || e.category === state.category) &&
-    (!q || [e.title, e.teaser, e.venue, e.category].join(' ').toLowerCase().includes(q))
-  );
-}
-
-function renderEventFilters() {
-  const f = $('event-filters'); f.replaceChildren();
-  f.append(chip('Nur Dresden', state.dresdenOnly, () => { state.dresdenOnly = !state.dresdenOnly; save(); render(); }));
-  for (const s of ['Rauze', 'Sachsenpunk', 'Kulturkalender']) {
-    f.append(chip(s, state.eventSources.has(s), () => {
-      state.eventSources.has(s) ? state.eventSources.delete(s) : state.eventSources.add(s);
-      save(); render();
-    }));
-  }
-  const search = document.createElement('input');
-  search.type = 'search'; search.placeholder = 'Suchen …'; search.value = state.q;
-  search.oninput = () => { state.q = search.value; renderEventList(); };
-  $('event-search').replaceChildren(search);
-  f.append(rulesChip());
-
-  const cats = $('cat-filters'); cats.replaceChildren();
-  const counts = {};
-  for (const e of DATA.events) if (state.eventSources.has(e.source) && e.category && !isHidden(e)) counts[e.category] = (counts[e.category] || 0) + 1;
-  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([c]) => c);
-  if (state.category && !top.includes(state.category)) state.category = '';
-  cats.append(chip('Alle Rubriken', !state.category, () => { state.category = ''; render(); }));
-  for (const c of top) cats.append(chip(c, state.category === c, () => { state.category = state.category === c ? '' : c; render(); }));
-}
-
-function renderEventList() {
-  const list = filteredEvents();
-  $('n-events').textContent = list.length;
-  if (!list.length) { $('event-list').innerHTML = '<p class="empty">Nichts gefunden.</p>'; return; }
-  let html = '', day = '';
-  for (const e of list) {
-    if (e.date !== day) { day = e.date; html += `<h2 class="day">${dayLabel(day)}</h2>`; }
-    html += `<div class="item"><a class="event" href="${esc(e.url)}" target="_blank" rel="noopener">
-      <time>${esc(e.time || '–')}</time>
-      <div>
-        <div class="title">${esc(e.title)}</div>
-        ${e.teaser ? `<div class="teaser">${esc(e.teaser)}</div>` : ''}
-        <div class="meta">
-          ${isNew(e) ? '<span class="new">neu</span>' : ''}
-          <span>${esc(e.venue)}${e.city && !/dresden/i.test(e.city) ? ' · ' + esc(e.city) : ''}</span>
-          ${e.category ? `<span>${esc(e.category)}</span>` : ''}
-          <span class="src" data-src="${esc(e.source)}">${esc(e.source)}</span>
-        </div>
-      </div>
-    </a>${hideBtn(list.indexOf(e))}</div>`;
-  }
-  $('event-list').innerHTML = html;
-  wireHideButtons($('event-list'), list);
-}
-
-// ---------- News ----------
+const fullDate = (iso) => new Date(iso + 'T00:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
 function ago(iso) {
   const h = Math.round((Date.now() - new Date(iso)) / 36e5);
   if (h < 1) return 'gerade eben';
@@ -405,47 +329,256 @@ function ago(iso) {
   return d === 1 ? 'gestern' : `vor ${d} Tagen`;
 }
 
-function renderNews() {
-  const f = $('news-filters'); f.replaceChildren();
-  const sources = [...new Set(DATA.news.map((n) => n.source))];
-  f.append(chip('Alle', !state.newsSource, () => { state.newsSource = ''; render(); }));
-  for (const s of sources) f.append(chip(s, state.newsSource === s, () => { state.newsSource = state.newsSource === s ? '' : s; render(); }));
+// Ersatzbild: Farbverlauf aus dem Titel, damit dieselbe Band immer gleich aussieht.
+function art(x, label) {
+  let h = 0;
+  for (const c of x.title) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return `<div class="art" style="background:linear-gradient(140deg,hsl(${h} 40% 32%),hsl(${(h + 50) % 360} 45% 15%))"><b>${esc(label)}</b></div>`;
+}
+const initials = (t) => (t.match(/[\p{L}\d]/gu) || []).slice(0, 2).join('').toUpperCase();
+const img = (src, fallback) => src
+  ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.outerHTML=this.dataset.f" data-f="${esc(fallback)}">`
+  : fallback;
 
-  f.append(rulesChip());
-  const visible = DATA.news.filter((n) => !isHidden(n));
-  const list = visible.filter((n) => !state.newsSource || n.source === state.newsSource);
-  $('n-news').textContent = visible.length;
-  $('news-list').innerHTML = list.length ? list.map((n, i) => `
-    <div class="item"><a class="news ${n.image ? '' : 'noimg'}" href="${esc(n.url)}" target="_blank" rel="noopener">
-      <div>
-        <h3>${esc(n.title)}</h3>
-        ${n.teaser ? `<p>${esc(n.teaser)}</p>` : ''}
-        <div class="meta">
-          ${isNew(n) ? '<span class="new">neu</span>' : ''}
-          <span class="src">${esc(n.source)}</span>
-          <span>${ago(n.published)}</span>
-        </div>
-      </div>
-      ${n.image ? `<img src="${esc(n.image)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
-    </a>${hideBtn(i)}</div>`).join('') : '<p class="empty">Keine News.</p>';
-  wireHideButtons($('news-list'), list);
+// ---------- Daten ----------
+const matchesQuery = (x) => {
+  const q = norm(state.q);
+  return !q || norm([x.title, x.teaser, x.venue, x.category, x.source].join(' ')).includes(q);
+};
+// Heute schon länger laufende Termine fallen raus.
+const upcoming = (e) => e.date > todayIso || (e.date === todayIso && (!e.time || minutes(e.time) >= nowMinutes - 60));
+const visibleEvents = () => DATA.events.filter((e) =>
+  e.date >= todayIso && upcoming(e) && !isHidden(e) &&
+  state.eventSources.has(e.source) && (!state.dresdenOnly || /dresden/i.test(e.city)) && matchesQuery(e));
+
+// ---------- Render ----------
+const registry = [];
+const reg = (x) => registry.push(x) - 1;
+
+function eventRow(e) {
+  return `<button class="row" data-i="${reg(e)}">
+    <span class="thumb">${img(e.image, art(e, e.time || initials(e.title)))}</span>
+    <span class="txt">
+      <span class="kick"><i class="dot" data-src="${esc(e.source)}"></i><span>${esc(e.category || e.source)}</span>${isNew(e) ? '<b class="new">· neu</b>' : ''}</span>
+      <h3>${esc(e.title)}</h3>
+      <span class="meta">
+        ${e.time ? `<span>${icon('clock', 'sm')}${esc(e.time)}</span>` : ''}
+        ${e.venue ? `<span class="grow">${icon('pin', 'sm')}<em>${esc(e.venue)}</em></span>` : ''}
+      </span>
+    </span>
+  </button>`;
 }
 
-function rulesChip() {
-  return chip('Ausgeblendet' + (rules.length ? ' (' + rules.length + ')' : ''), state.showRules, () => { state.showRules = !state.showRules; render(); });
+function dayStrip() {
+  const days = [...new Set(DATA.events.map((e) => e.date))].filter((d) => d >= todayIso).sort();
+  if (!days.includes(state.day)) state.day = days[0] ?? todayIso;
+  return `<div class="days" id="days">${days.map((d) => {
+    const date = new Date(d + 'T00:00');
+    const wd = d === todayIso ? 'Heute' : date.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
+    return `<button class="dayb" data-day="${d}" aria-pressed="${d === state.day}" aria-label="${dayName(d)}, ${fullDate(d)}">
+      <small>${wd}</small><b>${date.getDate()}</b></button>`;
+  }).join('')}</div>`;
+}
+
+function renderEvents() {
+  const events = visibleEvents();
+  if (state.q) {
+    if (!events.length) return '<p class="empty">Nichts gefunden.</p>';
+    let html = '', day = '';
+    for (const e of events) {
+      if (e.date !== day) { day = e.date; html += `<div class="day-head">${dayName(day)}, ${fullDate(day)}</div>`; }
+      html += eventRow(e);
+    }
+    return html;
+  }
+
+  let html = dayStrip();
+  const ofDay = events.filter((e) => e.date === state.day);
+  const scene = ofDay.filter((e) => SCENE.includes(e.source));
+  const kultur = ofDay.filter((e) => e.source === 'Kulturkalender');
+
+  if (SCENE.some((s) => state.eventSources.has(s))) {
+    html += `<div class="section-title"><h2>Szene</h2><small>Rauze &amp; Sachsenpunk</small><span class="count">${scene.length || ''}</span></div>`;
+    html += scene.length ? scene.map(eventRow).join('') : '<p class="none">Nichts eingetragen.</p>';
+  }
+  if (state.eventSources.has('Kulturkalender')) {
+    const shown = state.showAllKultur ? kultur : kultur.slice(0, KULTUR_PREVIEW);
+    html += `<div class="section-title"><h2>Kultur</h2><small>Kulturkalender</small><span class="count">${kultur.length || ''}</span></div>`;
+    html += kultur.length ? shown.map(eventRow).join('') : '<p class="none">Nichts eingetragen.</p>';
+    if (kultur.length > shown.length) html += `<button class="more" id="more">Alle ${kultur.length} anzeigen</button>`;
+  }
+  return html;
+}
+
+function newsRow(n) {
+  return `<button class="row" data-i="${reg(n)}">
+    <span class="thumb lg">${img(n.image, art(n, n.source.slice(0, 1)))}</span>
+    <span class="txt">
+      <span class="kick"><i class="dot"></i><span>${esc(n.source)}</span>${isNew(n) ? '<b class="new">· neu</b>' : ''}</span>
+      <h3>${esc(n.title)}</h3>
+      <span class="meta"><span>${icon('clock', 'sm')}${esc(ago(n.published))}</span></span>
+    </span>
+  </button>`;
+}
+
+function renderNews() {
+  const list = DATA.news.filter((n) => !isHidden(n) && matchesQuery(n));
+  if (!list.length) return '<p class="empty">Keine News.</p>';
+  const heroes = state.q ? [] : list.filter((n) => n.image).slice(0, 4);
+  const rest = list.filter((n) => !heroes.includes(n));
+  let html = '';
+  if (heroes.length) {
+    html += `<div class="section-title"><h2>Aktuell</h2></div>
+      <div class="rail">${heroes.map((n) => `<button class="hero" data-i="${reg(n)}">
+        ${img(n.image, art(n, ''))}
+        <span class="pill">${esc(ago(n.published))}</span>
+        <span class="body"><div class="kicker">${esc(n.source)}</div><h3>${esc(n.title)}</h3></span>
+      </button>`).join('')}</div>`;
+  }
+  if (rest.length) html += `<div class="section-title"><h2>${heroes.length ? 'Weitere' : 'Treffer'}</h2></div>` + rest.map(newsRow).join('');
+  return html;
 }
 
 function render() {
-  $('rules-panel').hidden = !state.showRules;
-  renderRules();
-  for (const t of ['events', 'news']) {
-    $(t).hidden = state.tab !== t;
-    $('tab-' + t).setAttribute('aria-selected', state.tab === t);
-  }
-  renderEventFilters();
-  renderEventList();
-  renderNews();
+  registry.length = 0;
+  const events = state.tab === 'events';
+  $('headline').innerHTML = events ? 'Was geht<br><span>in Dresden?</span>' : 'Neues aus<br><span>den Vierteln</span>';
+  $('view').innerHTML = events ? renderEvents() : renderNews();
+  for (const t of ['events', 'news']) $('nav-' + t).setAttribute('aria-selected', state.tab === t);
+  $('days')?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+
+  const changed = rules.length + (state.dresdenOnly ? 0 : 1) + (SOURCES.length - state.eventSources.size);
+  $('badge').hidden = !changed;
+  $('badge').textContent = changed;
 }
+
+$('note').textContent = 'Stand ' + new Date(DATA.generated).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' Uhr'
+  + (DATA.errors.length ? ' · nicht erreichbar: ' + DATA.errors.map((e) => e.split(':')[0]).join(', ') : '');
+
+$('view').addEventListener('click', (ev) => {
+  const t = ev.target.closest('[data-i], [data-day], #more');
+  if (!t) return;
+  if (t.id === 'more') { state.showAllKultur = true; render(); }
+  else if (t.dataset.day) { state.day = t.dataset.day; state.showAllKultur = false; render(); }
+  else openDetail(registry[+t.dataset.i]);
+});
+
+// Suche
+function setSearch(open) {
+  $('search').hidden = !open;
+  $('toggle-search').setAttribute('aria-expanded', open);
+  if (open) $('q').focus();
+  else { $('q').value = ''; state.q = ''; render(); }
+}
+$('toggle-search').onclick = () => setSearch($('search').hidden);
+$('clear-search').onclick = (ev) => { ev.preventDefault(); setSearch(false); };
+$('q').addEventListener('input', (ev) => { state.q = ev.target.value; render(); });
+
+for (const t of ['events', 'news']) {
+  $('nav-' + t).onclick = () => {
+    if (state.tab === t) return scrollTo({ top: 0, behavior: 'smooth' });
+    state.tab = t; save(); render(); scrollTo(0, 0);
+  };
+}
+
+// ---------- Sheets ----------
+let lastFocus = null;
+function openSheet(html, label) {
+  lastFocus = document.activeElement;
+  $('sheet').setAttribute('aria-label', label);
+  $('sheet').innerHTML = `<div class="grab"></div><button class="icon-btn sheet-close" aria-label="Schließen">${icon('x')}</button>` + html;
+  $('sheet').querySelector('.sheet-close').onclick = closeSheet;
+  $('layer').hidden = false;
+  document.body.style.overflow = 'hidden';
+  $('sheet').scrollTop = 0;
+  requestAnimationFrame(() => requestAnimationFrame(() => $('layer').classList.add('open')));
+  $('sheet').querySelector('.sheet-close').focus({ preventScroll: true });
+}
+function closeSheet() {
+  $('layer').classList.remove('open');
+  document.body.style.overflow = '';
+  const done = () => { $('layer').hidden = true; };
+  matchMedia('(prefers-reduced-motion: reduce)').matches ? done() : setTimeout(done, 280);
+  lastFocus?.focus?.({ preventScroll: true });
+}
+$('scrim').onclick = closeSheet;
+addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('layer').hidden) closeSheet(); });
+
+function openDetail(x) {
+  const isEvent = 'date' in x;
+  const options = [
+    ['title', x.title, isEvent ? 'Diesen Termin' : 'Diesen Artikel'],
+    ['venue', x.venue, 'Ort'],
+    ['category', x.category, 'Rubrik'],
+    ['source', x.source, 'Quelle'],
+  ].filter(([, v]) => v);
+  const facts = isEvent
+    ? `<div>${icon('calendar')}${dayName(x.date)}, ${fullDate(x.date)}${x.time ? ' · ' + esc(x.time) + ' Uhr' : ''}</div>
+       ${x.venue ? `<div>${icon('pin')}${esc(x.venue)}${x.city && !/dresden/i.test(x.city) ? ', ' + esc(x.city) : ''}</div>` : ''}`
+    : `<div>${icon('clock')}${new Date(x.published).toLocaleString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} Uhr</div>`;
+
+  openSheet(`
+    ${x.image ? `<div class="cover">${img(x.image, art(x, ''))}</div>` : ''}
+    <span class="kick"><i class="dot" ${isEvent ? `data-src="${esc(x.source)}"` : ''}></i><span>${esc([x.category, x.source].filter(Boolean).join(' · '))}</span></span>
+    <h2>${esc(x.title)}</h2>
+    <div class="facts">${facts}</div>
+    ${x.teaser ? `<p class="teaser">${esc(x.teaser)}</p>` : ''}
+    <a class="primary" href="${esc(x.url)}" target="_blank" rel="noopener">Bei ${esc(x.source)} öffnen ${icon('out')}</a>
+    <div class="group-label">Nicht mehr zeigen</div>
+    <div class="chips">${options.map(([t, v, label], i) =>
+      `<button class="chip" data-o="${i}">${icon('hide', 'sm')}<span>${t === 'title' ? label : `<small>${label}</small> ${esc(v)}`}</span></button>`).join('')}</div>
+  `, x.title);
+  $('sheet').querySelectorAll('[data-o]').forEach((b) => b.onclick = () => {
+    const [t, v] = options[+b.dataset.o];
+    addRule(t, v); closeSheet(); render();
+  });
+}
+
+function openSettings() {
+  const theme = store.get('theme', 'dark');
+  openSheet(`
+    <h2>Mein Feed</h2>
+    <div class="group-label">Quellen</div>
+    ${SOURCES.map((s) => `<label class="switch-row"><span class="label"><i class="dot" data-src="${s}"></i>${s}</span><span class="switch"><input type="checkbox" data-s="${s}" ${state.eventSources.has(s) ? 'checked' : ''}><i></i></span></label>`).join('')}
+    <label class="switch-row"><span class="label">Nur Dresden</span><span class="switch"><input type="checkbox" data-k="dresden" ${state.dresdenOnly ? 'checked' : ''}><i></i></span></label>
+
+    <div class="group-label">Ausgeblendet</div>
+    <form class="word-form" id="word-form"><input id="word" placeholder="Stichwort, z. B. Weihnacht" aria-label="Stichwort ausblenden"><button>Hinzufügen</button></form>
+    <div class="chips" id="rule-chips"></div>
+
+    <div class="group-label">Darstellung</div>
+    <div class="segmented">
+      <button data-theme="dark" aria-pressed="${theme !== 'light'}">Dunkel</button>
+      <button data-theme="light" aria-pressed="${theme === 'light'}">Hell</button>
+    </div>
+  `, 'Mein Feed');
+  const s = $('sheet');
+  const renderRules = () => {
+    $('rule-chips').innerHTML = rules.length
+      ? rules.map((r, i) => `<button class="chip" data-r="${i}" aria-label="${RULE_LABELS[r.type]} ${esc(r.value)} wieder zeigen"><span><small>${RULE_LABELS[r.type]}</small> ${esc(r.value)}</span>${icon('x', 'sm')}</button>`).join('')
+      : '<span class="muted">Noch nichts. Tippe auf einen Eintrag, um ihn auszublenden.</span>';
+    $('rule-chips').querySelectorAll('[data-r]').forEach((b) => b.onclick = () => { rules.splice(+b.dataset.r, 1); save(); renderRules(); render(); });
+  };
+  renderRules();
+  s.querySelector('[data-k="dresden"]').onchange = (ev) => { state.dresdenOnly = ev.target.checked; save(); render(); };
+  s.querySelectorAll('[data-s]').forEach((c) => c.onchange = () => {
+    c.checked ? state.eventSources.add(c.dataset.s) : state.eventSources.delete(c.dataset.s);
+    save(); render();
+  });
+  $('word-form').onsubmit = (ev) => { ev.preventDefault(); addRule('word', $('word').value.trim()); $('word').value = ''; renderRules(); render(); };
+  s.querySelectorAll('[data-theme]').forEach((b) => b.onclick = () => {
+    store.set('theme', b.dataset.theme); applyTheme();
+    s.querySelectorAll('[data-theme]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  });
+}
+$('open-settings').onclick = openSettings;
+
+function applyTheme() {
+  const light = store.get('theme', 'dark') === 'light';
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  document.querySelector('meta[name="theme-color"]').content = light ? '#f3f4f7' : '#15171c';
+}
+applyTheme();
 render();
 </script>
 </body>

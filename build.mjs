@@ -5,7 +5,12 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const DAYS_AHEAD = 7;
+const DAYS_AHEAD = 14;
+// Konzerte kommen über Rauze und Sachsenpunk; Lesungen und Vorträge sind nicht gewünscht.
+const SKIP_CATEGORIES = {
+  Kulturkalender: ['Musik', 'Lesung / Vortrag / Gespräch'],
+  Rauze: ['Diskussion / Vortrag', 'Literatur'],
+};
 const NEWS_MAX_AGE_DAYS = 10;
 const UA = 'Mozilla/5.0 (personal feed reader)';
 
@@ -99,8 +104,8 @@ async function kulturkalender() {
     const d = new Date(today);
     d.setDate(d.getDate() + i);
     const html = await get(`https://www.kulturkalender-dresden.de/heute/${isoDate(d)}`);
-    for (const card of html.split('class="component-card').slice(1)) {
-      const c = card.slice(0, card.indexOf('</section>'));
+    for (const section of html.split('class="component-event').slice(1)) {
+      const c = section.slice(0, section.indexOf('</section>'));
       // Nur Termine mit Uhrzeit; Dauerausstellungen und Zeiträume fallen raus.
       const t = c.match(/<time datetime="(\d{4}-\d{2}-\d{2})">\s*[\d.]+\s*\|\s*(\d{2}:\d{2})/);
       if (!t) continue;
@@ -111,15 +116,31 @@ async function kulturkalender() {
         title: text(link?.[2]), teaser: text(link?.[3]), url: link?.[1] ?? '',
         venue: text(venue?.[2]), city: venue ? capitalize(venue[1]) : '',
         category: text((c.match(/title-event-breadcrumb">([\s\S]*?)<\/div>/) || [])[1]),
+        image: decode((c.match(/<img[^>]+class="media"[^>]*src="([^"]+)"/) || [])[1] ?? ''),
       });
     }
   }
   // Touristische Dauerbrenner (fast täglich gleicher Titel) verdrängen sonst alles andere.
   const daysPerTitle = {};
   for (const e of events) (daysPerTitle[e.title] ??= new Set()).add(e.date);
-  return events.filter((e) => daysPerTitle[e.title].size < 4);
+  return events.filter((e) => daysPerTitle[e.title].size < DAYS_AHEAD / 2);
 }
 const capitalize = (s) => s.replace(/-/g, ' ').replace(/(^|\s)\S/g, (m) => m.toUpperCase());
+
+// Rauze liefert Bilder nur auf der Termin-Seite (og:image).
+async function addRauzeImages(events) {
+  const queue = events.filter((e) => e.source === 'Rauze' && e.url);
+  const worker = async () => {
+    for (let e; (e = queue.shift()); ) {
+      try {
+        const html = await get(e.url);
+        const m = html.match(/<meta[^>]+content="([^"]+)"[^>]+property="og:image"/) || html.match(/property="og:image"[^>]+content="([^"]+)"/);
+        if (m) e.image = decode(m[1]);
+      } catch {}
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+}
 
 // ---------- News ----------
 
@@ -160,14 +181,25 @@ const results = await Promise.all([
 ]);
 
 const [sp, rz, kk, ...news] = results;
+// Sachsenpunk-Konzerte, die Rauze auch hat: Rauze-Eintrag behalten (Bild, Uhrzeit), Line-up übernehmen.
+const rauzeEvents = rz.items.filter((e) => inRange(e.date));
+const sachsenpunkEvents = sp.items.filter((s) => {
+  const twin = rauzeEvents.find((r) => r.date === s.date && r.title.length > 2 && s.title.toLowerCase().includes(r.title.toLowerCase()));
+  if (!twin) return true;
+  if (!twin.teaser) twin.teaser = s.title;
+  return false;
+});
+
 const seen = new Set();
-const events = [...rz.items, ...sp.items, ...kk.items]
-  .filter((e) => inRange(e.date) && e.title)
+const events = [...rz.items, ...sachsenpunkEvents, ...kk.items]
+  .filter((e) => inRange(e.date) && e.title && !SKIP_CATEGORIES[e.source]?.includes(e.category))
   .filter((e) => {
     const key = `${e.date}|${e.title.toLowerCase().replace(/\W+/g, '').slice(0, 24)}`;
     return seen.has(key) ? false : seen.add(key);
   })
   .sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99')));
+
+await addRauzeImages(events);
 
 const data = {
   generated: new Date().toISOString(),
