@@ -513,8 +513,12 @@ $('note').textContent = 'Stand ' + new Date(DATA.generated).toLocaleString('de-D
 $('view').addEventListener('click', (ev) => {
   const t = ev.target.closest('[data-i], [data-day], [data-more]');
   if (!t) return;
-  if (t.dataset.more) { state.showAll.add(t.dataset.more); render(); }
-  else if (t.dataset.day) { state.day = t.dataset.day; state.showAll.clear(); render(); }
+  if (t.dataset.more) {
+    const source = t.dataset.more;
+    state.showAll.add(source);
+    const list = visibleEvents().filter((e) => e.date === state.day && e.source === source);
+    t.outerHTML = list.slice(PREVIEW).map(eventRow).join('');
+  } else if (t.dataset.day) { state.day = t.dataset.day; state.showAll.clear(); render(); }
   else openDetail(registry[+t.dataset.i]);
 });
 
