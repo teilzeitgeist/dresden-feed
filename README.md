@@ -1,4 +1,6 @@
-# Dresden Feed
+# elbtrieb.
+
+Nu raus! Was geht in Dresden?
 
 Täglicher Event- und News-Feed für Dresden mit Rauze, Sachsenpunk, Kulturkalender Dresden, sachs.weiter, Neustadt-Geflüster, Pieschen Aktuell und So lebt Dresden.
 

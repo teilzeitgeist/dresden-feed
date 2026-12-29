@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#15171c">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="wave-e.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Dresden Feed">
-<title>Dresden Feed</title>
+<meta name="apple-mobile-web-app-title" content="elbtrieb.">
+<meta name="description" content="Nu raus! Was geht in Dresden?">
+<title>elbtrieb. – Nu raus! Was geht in Dresden?</title>
 <script>try { if (localStorage.getItem("dresdenfeed:theme") === "\"light\"") document.documentElement.dataset.theme = "light"; } catch {}</script>
 <style>
   :root {
     --bg: #15171c; --surface: #1e2128; --surface-2: #272b33; --line: rgb(255 255 255 / .07);
-    --ink: #f3f4f6; --muted: #9a9fa9; --faint: #6c727d;
+    --ink: #f3f4f6; --muted: #9a9fa9; --faint: #9096a1;
     --accent: #ff8a4c; --on-accent: #1a0d05;
     --dot-rauze: #f472b6; --dot-sachsenpunk: #a3e635; --dot-kulturkalender: #7dd3fc; --dot-sachsweiter: #c4b5fd; --dot-news: #fbbf24;
     --r-card: 20px; --r-thumb: 14px; --r-sheet: 24px;
@@ -23,8 +25,8 @@
   }
   :root[data-theme="light"] {
     --bg: #f3f4f7; --surface: #ffffff; --surface-2: #e9ebf0; --line: rgb(0 0 0 / .07);
-    --ink: #14161a; --muted: #5b616c; --faint: #858b96;
-    --accent: #e8590c; --on-accent: #fff;
+    --ink: #14161a; --muted: #5b616c; --faint: #656b76;
+    --accent: #e8590c; --on-accent: #1a0d05;
     --dot-rauze: #db2777; --dot-sachsenpunk: #4d7c0f; --dot-kulturkalender: #0369a1; --dot-sachsweiter: #6d28d9; --dot-news: #b45309;
     color-scheme: light;
   }
@@ -48,6 +50,19 @@
   .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 20px; }
   .headline { margin: 0; font-size: 30px; line-height: 1.12; font-weight: 800; letter-spacing: -0.025em; }
   .headline span { color: var(--faint); font-weight: 700; }
+  .headline .wordmark { font-size: 40px; font-weight: 700; letter-spacing: -.05em; color: var(--ink); }
+  .wordmark .wave {
+    display: inline-block; overflow: hidden; width: .77em; height: .77em; margin-right: -.02em; vertical-align: -.035em;
+    background: url(wave-e.svg) center / contain no-repeat;
+    color: transparent;
+  }
+  .wordmark b { color: var(--accent); }
+  .tagline { margin: 3px 0 0; font-size: 14px; font-weight: 500; color: var(--muted); text-wrap: balance; }
+  @media (max-width: 365px) {
+    .top { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; }
+    .top > div:first-child { display: contents; }
+    .tagline { grid-row: 2; grid-column: 1 / -1; }
+  }
   .actions { display: flex; gap: 8px; }
   .icon-btn {
     position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex: none;
@@ -79,7 +94,7 @@
   .dayb small { font-size: 11px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: .04em; }
   .dayb b { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .dayb[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-  .dayb[aria-pressed="true"] small { color: inherit; opacity: .7; }
+  .dayb[aria-pressed="true"] small { color: inherit; }
 
   /* ---------- Abschnitte ---------- */
   .section-title { display: flex; align-items: baseline; gap: 8px; margin: 32px 20px 8px; }
@@ -151,7 +166,7 @@
   }
   .nav button {
     display: flex; flex-direction: column; align-items: center; gap: 2px; flex: 1; max-width: 120px; padding: 6px 0;
-    border: 0; background: none; border-radius: 12px; cursor: pointer; color: var(--faint); font-size: 11px; font-weight: 600;
+    border: 0; background: none; border-radius: 12px; cursor: pointer; color: var(--muted); font-size: 11px; font-weight: 600;
   }
   .nav button[aria-selected="true"] { color: var(--ink); }
   .nav button[aria-selected="true"] .icon { color: var(--accent); }
@@ -241,6 +256,7 @@
   <header class="top">
     <div>
       <h1 class="headline" id="headline"></h1>
+      <p class="tagline" id="tagline">Nu raus! Was geht in Dresden?</p>
     </div>
     <div class="actions">
       <button class="icon-btn" id="toggle-search" aria-label="Suchen" aria-expanded="false"><svg class="icon"><use href="#i-search"/></svg></button>
@@ -503,7 +519,7 @@ function renderSaved() {
 }
 
 const HEADLINES = {
-  events: 'Was geht<br><span>in Dresden?</span>',
+  events: '<span class="wordmark"><span class="wave">e</span>lbtrieb<b>.</b></span>',
   news: 'Neues aus<br><span>den Vierteln</span>',
   saved: 'Meine<br><span>Merkliste</span>',
 };
@@ -513,6 +529,7 @@ function render() {
   registry.length = 0;
   if (!VIEWS[state.tab]) state.tab = 'events';
   $('headline').innerHTML = HEADLINES[state.tab];
+  $('tagline').hidden = state.tab !== 'events';
   $('view').innerHTML = VIEWS[state.tab]();
   for (const t of Object.keys(VIEWS)) $('nav-' + t).setAttribute('aria-selected', state.tab === t);
   $('days')?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
