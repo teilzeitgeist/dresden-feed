@@ -28,12 +28,14 @@ async function get(url) {
   return res.text();
 }
 
-const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', ndash: '–', mdash: '—', raquo: '»', laquo: '«' };
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', ndash: '–', mdash: '—', raquo: '»', laquo: '«',
+  auml: 'ä', ouml: 'ö', uuml: 'ü', szlig: 'ß', bdquo: '„', ldquo: '“' };
 function decode(s = '') {
   return s
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&([AOU])uml;/g, (_, c) => (c + '\u0308').normalize())
     .replace(/&([a-z]+);/gi, (m, n) => ENTITIES[n.toLowerCase()] ?? m);
 }
 const text = (html = '') => decode(decode(html).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
@@ -195,6 +197,54 @@ async function addRauzeImages(events) {
   await Promise.all(Array.from({ length: 4 }, worker));
 }
 
+// ---------- Märkte ----------
+
+const KERAMIK = 'https://keramikmarkt-dresden.de/';
+const MONTHS = 'Januar Februar März April Mai Juni Juli August September Oktober November Dezember'.split(' ');
+
+async function marketCalendar() {
+  const html = await get('https://flohmarkt-sachsen.de/termine/');
+  const events = [];
+  for (const block of html.split('class="em-item-name"').slice(1)) {
+    const link = block.match(/href="(https:\/\/flohmarkt-sachsen\.de\/markttermine\/[^"]+)">([^<]+)<\/a>/);
+    // Die Hofewiese ist im Kalender unter Langebrück gelistet.
+    const location = text(block.match(/em-event-meta-location">([\s\S]*?)<\/div>/)?.[1])
+      .replace(/^Langebrück, Hofewiese\b/, 'Dresden, Hofewiese Langebrück');
+    if (!link || !location.startsWith('Dresden,')) continue;
+
+    // Serienlinks enthalten teils mehrere Daten. Maßgeblich ist der angezeigte Termin.
+    const when = text(block.match(/em-event-meta-datetime">([\s\S]*?)<\/div>/)?.[1]);
+    const date = when.match(/(\d{1,2})\. (\S+) (\d{4})/);
+    const month = MONTHS.indexOf(date?.[2]) + 1;
+    if (!month) continue;
+    const hours = when.match(/(\d{2}:\d{2})\s*[–-]\s*(\d{2}:\d{2})/);
+    const title = text(link[2]);
+    events.push({
+      source: 'Flohmarkt Sachsen', url: decode(link[1]), title,
+      date: `${date[3]}-${pad(month)}-${pad(date[1])}`, time: hours?.[1] ?? '',
+      endTime: hours?.[2] ?? '',
+      city: 'Dresden', venue: location.slice('Dresden,'.length).trim(),
+      category: /Kreativmarkt|Kunstmarkt/i.test(title) ? 'Kreativmarkt' : 'Flohmarkt',
+      teaser: hours ? `Geöffnet von ${hours[1]} bis ${hours[2]} Uhr.` : '',
+    });
+  }
+  return events;
+}
+
+async function ceramicsMarket() {
+  const page = text(await get(KERAMIK));
+  const dates = page.match(/(\d{1,2})\.\s*(?:\+|und|&|–|-)\s*(\d{1,2})\. September (\d{4})/i);
+  if (!dates) return [];
+  const hours = page.slice(dates.index + dates[0].length).match(/^\s*(?:jeweils )?(?:von )?(\d{1,2})\s*(?:–|-|bis)\s*(\d{1,2}) Uhr/);
+  return dates.slice(1, 3).map((day) => ({
+    source: 'Keramikmarkt Dresden', title: 'Keramikmarkt am Goldenen Reiter',
+    date: `${dates[3]}-09-${pad(day)}`, time: hours ? pad(hours[1]) + ':00' : '',
+    endTime: hours ? pad(hours[2]) + ':00' : '',
+    venue: 'Hauptstraße', city: 'Dresden', category: 'Keramikmarkt', url: KERAMIK,
+    teaser: hours ? `Geöffnet von ${hours[1]} bis ${hours[2]} Uhr.` : '',
+  }));
+}
+
 // ---------- News ----------
 
 async function rssNews({ source, url }) {
@@ -231,11 +281,13 @@ const results = await Promise.all([
   collect('Rauze', rauze),
   collect('Kulturkalender', kulturkalender),
   collect('sachs.weiter', sachsweiter),
+  collect('Flohmarkt Sachsen', marketCalendar),
+  collect('Keramikmarkt Dresden', ceramicsMarket),
   collect('sachs.weiter Stories', sachsweiterStories),
   ...NEWS_FEEDS.map((f) => collect(f.source, () => rssNews(f))),
 ]);
 
-const [sp, rz, kk, sw, ...news] = results;
+const [sp, rz, kk, sw, calendar, ceramics, ...news] = results;
 // Sachsenpunk-Konzerte, die Rauze auch hat: Rauze-Eintrag behalten (Bild, Uhrzeit), Line-up übernehmen.
 const rauzeEvents = rz.items.filter((e) => inRange(e.date));
 const sachsenpunkEvents = sp.items.filter((s) => {
@@ -246,7 +298,8 @@ const sachsenpunkEvents = sp.items.filter((s) => {
 });
 
 const seen = new Set();
-const events = [...rz.items, ...sachsenpunkEvents, ...kk.items, ...sw.items]
+const markets = [...calendar.items, ...ceramics.items];
+const events = [...markets, ...rz.items, ...sachsenpunkEvents, ...kk.items, ...sw.items]
   .filter((e) => inRange(e.date) && e.title && !SKIP_CATEGORIES[e.source]?.includes(e.category))
   .filter((e) => {
     const key = `${e.date}|${e.title.toLowerCase().replace(/\W+/g, '').slice(0, 24)}`;

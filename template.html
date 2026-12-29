@@ -124,6 +124,7 @@
   .dot[data-src="Sachsenpunk"] { background: var(--dot-sachsenpunk); }
   .dot[data-src="Kulturkalender"] { background: var(--dot-kulturkalender); }
   .dot[data-src="sachs.weiter"] { background: var(--dot-sachsweiter); }
+  .dot[data-src="Flohmarkt Sachsen"], .dot[data-src="Keramikmarkt Dresden"] { background: #0d9488; }
   .row h3 { margin: 0; font-size: 15px; line-height: 1.3; font-weight: 650; letter-spacing: -0.005em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .meta { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--faint); min-width: 0; }
   .meta > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
@@ -272,7 +273,8 @@
 
 <script>
 const DATA = /*__DATA__*/null;
-const SOURCES = ['Rauze', 'Sachsenpunk', 'sachs.weiter', 'Kulturkalender'];
+const MARKETS = ['Flohmarkt Sachsen', 'Keramikmarkt Dresden'];
+const SOURCES = ['Rauze', 'Sachsenpunk', 'sachs.weiter', 'Kulturkalender', ...MARKETS];
 const SCENE = ['Rauze', 'Sachsenpunk'];
 const PREVIEW = 4;
 
@@ -291,9 +293,8 @@ const firstVisit = seenBefore.size === 0;
 const isNew = (x) => !firstVisit && !seenBefore.has(itemKey(x));
 store.set('seen', [...DATA.events, ...DATA.news].map(itemKey));
 
-const now = new Date();
-const todayIso = new Date(now.getTime() - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-const nowMinutes = now.getHours() * 60 + now.getMinutes();
+const localDate = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const todayIso = localDate(new Date());
 
 const state = {
   tab: store.get('tab', 'events'),
@@ -369,11 +370,20 @@ const matchesQuery = (x) => {
   const q = norm(state.q);
   return !q || norm([x.title, x.teaser, x.venue, x.category, x.source].join(' ')).includes(q);
 };
-// Heute schon länger laufende Termine fallen raus.
-const upcoming = (e) => e.date > todayIso || (e.date === todayIso && (!e.time || minutes(e.time) >= nowMinutes - 60));
-const visibleEvents = () => DATA.events.filter((e) =>
-  e.date >= todayIso && upcoming(e) && !isHidden(e) &&
-  state.eventSources.has(e.source) && (!state.dresdenOnly || /dresden/i.test(e.city)) && matchesQuery(e));
+function visibleEvents() {
+  const now = new Date();
+  const today = localDate(now);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  return DATA.events.filter((e) => {
+    if (e.date < today) return false;
+    if (e.date === today) {
+      // Märkte bleiben bis zur Schließzeit sichtbar, sonst gilt eine Stunde ab Beginn.
+      if (e.endTime ? minutes(e.endTime) <= nowMinutes : e.time && minutes(e.time) < nowMinutes - 60) return false;
+    }
+    return !isHidden(e) && state.eventSources.has(e.source) &&
+      (!state.dresdenOnly || /dresden/i.test(e.city)) && matchesQuery(e);
+  });
+}
 
 // ---------- Render ----------
 const registry = [];
@@ -425,6 +435,11 @@ function renderEvents() {
   if (SCENE.some((s) => state.eventSources.has(s))) {
     html += `<div class="section-title"><h2>Szene</h2><small>Rauze &amp; Sachsenpunk</small><span class="count">${scene.length || ''}</span></div>`;
     html += scene.length ? scene.map(eventRow).join('') : '<p class="none">Nichts eingetragen.</p>';
+  }
+  const markets = ofDay.filter((e) => MARKETS.includes(e.source));
+  if (markets.length) {
+    html += `<div class="section-title"><h2>Märkte</h2><span class="count">${markets.length}</span></div>`;
+    html += markets.map(eventRow).join('');
   }
   // Kuratierte Blöcke zeigen erst eine Vorschau.
   for (const [source, title] of [['sachs.weiter', 'Tipps'], ['Kulturkalender', 'Kultur']]) {
